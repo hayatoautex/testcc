@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TODOアプリ</title>
+<meta name="claude:search" content="タスクを追加して管理するTODOリストアプリ。期限と優先度を付け、丸を押して完了、編集、削除、元に戻す、検索、絞り込み、並べ替えができます。白地に黒の文字で、黄色のブロックに残りのタスク数を大きく表示するすっきりしたデザイン。ToDoリスト、タスク管理、チェックリスト、やることリスト。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--sl:light-dark(#5b6571,#9ba5b1);--line:light-dark(#e3e6ea,#28303a);--soft:light-dark(#f5f6f8,#161c23);--y:#ffd84a;--red:light-dark(#c3281c,#ff8b7c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,"Noto Sans JP","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled,input:disabled,select:disabled{cursor:not-allowed;opacity:.5}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.scroll{overflow-x:auto}
+
+claude-header{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;padding:16px max(5vw,16px);border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:clamp(32px,4vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+#today{color:var(--sl);font-weight:600;margin-inline-end:auto}
+
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;max-width:1240px;margin:0 auto;padding:20px max(5vw,16px) 112px}
+
+.slab{background:var(--y);color:#101418;border-radius:16px;padding:16px 20px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:end}
+.big{grid-row:span 2;font-size:clamp(64px,10vw,96px);line-height:.9;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.lbl{font-weight:700;font-size:17px;line-height:1.3}
+.sub{display:flex;flex-wrap:wrap;gap:0 16px;font-size:15px}
+.sub b{font-size:17px;font-weight:800}
+.prog{margin:14px 0 4px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .35s ease}
+.pt{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:14px;color:var(--sl);font-variant-numeric:tabular-nums}
+
+.flt{display:flex;gap:8px;margin-top:12px;padding-bottom:2px}
+.flt button{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-weight:700;white-space:nowrap}
+.flt span{color:var(--sl);font-weight:600;font-variant-numeric:tabular-nums}
+.flt button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.flt button[aria-pressed=true] span{color:inherit;opacity:.7}
+
+@media(min-width:860px){
+  main{grid-template-columns:300px minmax(0,1fr);gap:56px;padding-top:36px}
+  .side{position:sticky;top:24px;align-self:start}
+  .slab{grid-template-columns:minmax(0,1fr);padding:22px 24px 20px;row-gap:6px}
+  .big{grid-row:auto}
+  .sub{margin-top:6px}
+  .flt{flex-direction:column;gap:2px;overflow:visible;margin-top:20px}
+  .flt button{width:100%;border-color:transparent}
+  .flt button:not([aria-pressed=true]):hover{background:var(--soft)}
+}
+
+.f{height:48px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.add{display:flex;flex-wrap:wrap;gap:8px}
+#new-title{flex:999 1 260px;height:56px;padding:0 16px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);font-size:17px}
+#new-title::placeholder,#q::placeholder{color:var(--sl)}
+.opts{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:8px}
+.opts .f{height:56px}
+#new-due{flex:1 1 140px}
+#new-pri{flex:1 1 auto}
+.go{flex:1 1 auto;height:56px;padding:0 22px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:800}
+
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 10px}
+.srch{flex:999 1 200px;position:relative;display:block}
+.srch svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--sl);pointer-events:none}
+.srch input{width:100%;padding-left:42px}
+#sort{flex:1 1 auto}
+
+#list{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.row:first-child{border-top:1px solid var(--line)}
+@media(hover:hover){.row:hover{background:var(--soft)}}
+.chk{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none}
+.chk i{width:26px;height:26px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;color:var(--bg)}
+.chk svg{opacity:0}
+.done .chk i{background:var(--ink)}
+.done .chk svg{opacity:1}
+.main{display:grid;padding:4px 0}
+.tt{font-size:17px;font-weight:600;line-height:1.4;overflow-wrap:break-word}
+.done .tt{color:var(--sl);text-decoration:line-through;font-weight:500}
+.meta{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px;color:var(--sl)}
+.meta:empty{display:none}
+.over{color:var(--red);font-weight:700}
+.tdy{color:var(--ink);font-weight:800}
+.hi{padding:0 8px;border-radius:6px;background:var(--ink);color:var(--bg);font-weight:700}
+.acts{display:flex}
+.ic{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:none;color:var(--sl)}
+.ic:hover{background:var(--line);color:var(--ink)}
+.ic.del:hover{color:var(--red)}
+.ed{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}
+.ed .f{height:44px}
+.ed .et{flex:999 1 220px;border:2px solid var(--ink)}
+.ed input[type=date]{flex:1 1 140px}
+.ed select,.ed button{flex:1 1 auto}
+.ed .sv{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:800}
+.editing{background:var(--soft)}
+.editing .main,.editing .acts{display:none}
+.ro .acts{display:none}
+.ro .chk{pointer-events:none}
+
+.empty{display:grid;justify-items:center;text-align:center;padding:40px 16px 24px;color:var(--sl)}
+.ill .k{fill:var(--ink)}.ill .l{fill:var(--line)}.ill .p{fill:var(--bg);stroke:var(--ink);stroke-width:2.5}.ill .o{fill:none;stroke:var(--ink);stroke-width:2.5}
+.e1{margin:14px 0 2px;color:var(--ink);font-weight:800;font-size:18px}
+.e2{margin:0}
+
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:24px}
+#clear{font-weight:700}
+#clear:not(:disabled):hover{border-color:var(--ink)}
+.note{flex:1 1 260px;margin:0;font-size:14px;color:var(--sl)}
+
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);padding:6px 6px 6px 18px;border-radius:12px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgb(0 0 0/.25)}
+#t-msg{overflow-wrap:break-word;padding:8px 0}
+#t-undo{flex:none;min-height:44px;padding:0 14px;border:1px solid currentColor;border-radius:8px;background:none;color:inherit;font-weight:700}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<claude-header>
+  <h1>TODO</h1>
+  <span id="today"></span>
+</claude-header>
+
+<main>
+  <div class="side">
+    <section class="slab" aria-label="進み具合">
+      <div class="big" id="s-left">0</div>
+      <div class="lbl" id="s-lbl">件のタスクが残っています</div>
+      <div class="sub"><span>今日が期限 <b id="s-today">0</b></span><span>期限切れ <b id="s-over">0</b></span></div>
+    </section>
+    <div class="prog">
+      <div class="bar"><i id="s-bar"></i></div>
+      <div class="pt"><span id="s-done">0 / 0 完了</span><span id="s-pct">0%</span></div>
+    </div>
+    <nav class="flt scroll" id="flt" aria-label="絞り込み">
+      <button type="button" data-f="all">すべて<span>0</span></button>
+      <button type="button" data-f="active">未完了<span>0</span></button>
+      <button type="button" data-f="today">今日まで<span>0</span></button>
+      <button type="button" data-f="done">完了<span>0</span></button>
+    </nav>
+  </div>
+
+  <div class="pane">
+    <form id="add" class="add" autocomplete="off">
+      <input id="new-title" type="text" maxlength="500" placeholder="新しいタスクを入力" aria-label="新しいタスク" enterkeyhint="done">
+      <div class="opts">
+        <input id="new-due" class="f" type="date" aria-label="期限">
+        <select id="new-pri" class="f" aria-label="優先度">
+          <option value="2">優先度 高</option>
+          <option value="1" selected>優先度 普通</option>
+          <option value="0">優先度 低</option>
+        </select>
+        <button class="go" type="submit">追加</button>
+      </div>
+    </form>
+
+    <div class="tools">
+      <label class="srch">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" class="f" type="search" placeholder="タスクを検索" aria-label="タスクを検索">
+      </label>
+      <select id="sort" class="f" aria-label="並び順">
+        <option value="new">追加が新しい順</option>
+        <option value="due">期限が近い順</option>
+        <option value="pri">優先度が高い順</option>
+      </select>
+    </div>
+
+    <ul id="list" aria-label="タスク"></ul>
+
+    <div id="empty" class="empty">
+      <svg class="ill" width="132" height="132" viewBox="0 0 132 132" aria-hidden="true">
+        <ellipse class="l" cx="66" cy="123" rx="42" ry="5"/>
+        <rect class="p" x="26" y="18" width="80" height="100" rx="12"/>
+        <rect class="k" x="48" y="10" width="36" height="16" rx="6"/>
+        <circle class="o" cx="46" cy="52" r="7"/><rect class="l" x="60" y="49" width="32" height="6" rx="3"/>
+        <circle class="o" cx="46" cy="74" r="7"/><rect class="l" x="60" y="71" width="24" height="6" rx="3"/>
+        <circle class="o" cx="46" cy="96" r="7"/><rect class="l" x="60" y="93" width="28" height="6" rx="3"/>
+      </svg>
+      <p class="e1" id="e-t">読み込み中…</p>
+      <p class="e2" id="e-s"></p>
+    </div>
+
+    <div class="foot">
+      <button id="clear" class="f" type="button">完了済みを削除</button>
+      <p id="note" class="note"></p>
+    </div>
+  </div>
+</main>
+
+<div id="toast" role="status" aria-live="polite" hidden><span id="t-msg"></span><button id="t-undo" type="button">元に戻す</button></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const list = $('#list'), emptyEl = $('#empty'), q = $('#q');
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const LS = 'todo.v1', LP = 'todo.prefs';
+const NOTE_DB = 'このリストはあなた専用です。ほかの閲覧者には見えず、同じアカウントならどの端末からでも開けます。';
+const NOTE_RO = 'このページは閲覧のみのため、タスクを追加・変更できません。';
+const ICON_CHK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4l3 3L12.8 4.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_EDIT = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+const ICON_DEL = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parse = s => { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+const jp = (d, y) => (y ? d.getFullYear() + '年' : '') + (d.getMonth() + 1) + '月' + d.getDate() + '日(' + WD[d.getDay()] + ')';
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const short = s => s.length > 24 ? s.slice(0, 24) + '…' : s;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+let tasks = [], base = [], mode = 'init', loaded = false, readOnly = false;
+let col = null, editing = null, today = ymd(new Date());
+let chain = Promise.resolve(), loadTimer = 0, toastTimer = 0;
+const pending = new Map(), undoStack = [], rows = new Map();
+const prefs = { f: 'all', sort: 'new' };
+const savedPrefs = lsGet(LP);
+if (savedPrefs && typeof savedPrefs === 'object') {
+  if (['all', 'active', 'today', 'done'].includes(savedPrefs.f)) prefs.f = savedPrefs.f;
+  if (['new', 'due', 'pri'].includes(savedPrefs.sort)) prefs.sort = savedPrefs.sort;
+}
+
+function clean(id, d) {
+  d = d && typeof d === 'object' ? d : {};
+  return {
+    id: String(id),
+    title: String(d.title == null ? '' : d.title).slice(0, 500),
+    done: d.done === true,
+    due: typeof d.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.due) ? d.due : '',
+    pri: d.pri === 0 || d.pri === 2 ? d.pri : 1,
+    created: Number(d.created) || 0,
+    doneAt: Number(d.doneAt) || 0
+  };
+}
+const toDoc = t => ({ title: t.title, done: t.done, due: t.due, pri: t.pri, created: t.created, doneAt: t.doneAt });
+
+/* ---------- 並べ替え・絞り込み ---------- */
+const dk = t => t.due || '9999-99-99';
+const byDue = (a, b) => dk(a) < dk(b) ? -1 : dk(a) > dk(b) ? 1 : 0;
+const SORTS = {
+  new: (a, b) => b.created - a.created,
+  due: (a, b) => byDue(a, b) || b.pri - a.pri || b.created - a.created,
+  pri: (a, b) => b.pri - a.pri || byDue(a, b) || b.created - a.created
+};
+function inFilter(t) {
+  const f = prefs.f;
+  return f === 'all' || (f === 'active' && !t.done) || (f === 'done' && t.done) ||
+    (f === 'today' && !t.done && !!t.due && t.due <= today);
+}
+function visible() {
+  const s = q.value.trim().toLowerCase();
+  const v = tasks.filter(t => inFilter(t) && (!s || t.title.toLowerCase().includes(s)));
+  const open = v.filter(t => !t.done).sort(SORTS[prefs.sort]);
+  const done = v.filter(t => t.done).sort((a, b) => b.doneAt - a.doneAt || b.created - a.created);
+  return open.concat(done);
+}
+
+/* ---------- 行の描画 ---------- */
+function makeRow(id) {
+  const li = document.createElement('li');
+  li.className = 'row';
+  li.dataset.id = id;
+  li.innerHTML = '<button type="button" class="chk" role="checkbox"><i>' + ICON_CHK + '</i></button>' +
+    '<div class="main"><span class="tt"></span><span class="meta"></span></div>' +
+    '<div class="acts"><button type="button" class="ic" data-a="edit" aria-label="編集">' + ICON_EDIT + '</button>' +
+    '<button type="button" class="ic del" data-a="del" aria-label="削除">' + ICON_DEL + '</button></div>';
+  return li;
+}
+function span(cls, text) {
+  const s = document.createElement('span');
+  if (cls) s.className = cls;
+  s.textContent = text;
+  return s;
+}
+function dueLabel(t) {
+  if (!t.due) return null;
+  const d = parse(t.due), now = parse(today);
+  const txt = jp(d, d.getFullYear() !== now.getFullYear());
+  if (t.done) return span('', txt + 'まで');
+  const diff = Math.round((d - now) / 864e5);
+  if (diff < 0) return span('over', '期限切れ・' + txt);
+  if (diff === 0) return span('tdy', '今日が期限');
+  if (diff === 1) return span('', '明日が期限');
+  return span('', txt + 'まで');
+}
+function fill(li, t) {
+  li.classList.toggle('done', t.done);
+  const c = li.querySelector('.chk');
+  c.setAttribute('aria-checked', String(t.done));
+  c.setAttribute('aria-label', (t.done ? '未完了に戻す：' : '完了にする：') + t.title);
+  li.querySelector('.tt').textContent = t.title;
+  const m = [];
+  const dl = dueLabel(t);
+  if (dl) m.push(dl);
+  if (t.pri === 2) m.push(span('hi', '優先度 高'));
+  if (t.pri === 0) m.push(span('', '優先度 低'));
+  li.querySelector('.meta').replaceChildren(...m);
+}
+
+function render() {
+  today = ymd(new Date());
+  $('#today').textContent = jp(parse(today), true);
+
+  const open = tasks.filter(t => !t.done);
+  const n = tasks.length, d = n - open.length;
+  const pct = n ? Math.round(d / n * 100) : 0;
+  $('#s-left').textContent = open.length;
+  $('#s-lbl').textContent = n && !open.length ? 'すべて完了しました' : '件のタスクが残っています';
+  $('#s-today').textContent = open.filter(t => t.due === today).length;
+  $('#s-over').textContent = open.filter(t => t.due && t.due < today).length;
+  $('#s-bar').style.width = pct + '%';
+  $('#s-done').textContent = d + ' / ' + n + ' 完了';
+  $('#s-pct').textContent = pct + '%';
+
+  const cnt = { all: n, active: open.length, today: open.filter(t => t.due && t.due <= today).length, done: d };
+  for (const b of document.querySelectorAll('#flt button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.f === prefs.f));
+    b.querySelector('span').textContent = cnt[b.dataset.f];
+  }
+  $('#sort').value = prefs.sort;
+  const clr = $('#clear');
+  clr.disabled = !d || readOnly;
+  clr.textContent = d ? '完了済みを削除（' + d + '）' : '完了済みを削除';
+  const lock = !loaded || readOnly;
+  for (const el of document.querySelectorAll('#add input, #add select, #add button')) el.disabled = lock;
+  list.classList.toggle('ro', readOnly);
+
+  const vis = loaded ? visible() : [];
+  const ids = new Set(vis.map(t => t.id));
+  for (const [id, li] of rows) {
+    if (!ids.has(id)) { li.remove(); rows.delete(id); if (editing === id) editing = null; }
+  }
+  vis.forEach((t, i) => {
+    let li = rows.get(t.id);
+    if (!li) { li = makeRow(t.id); rows.set(t.id, li); }
+    fill(li, t);
+    const at = list.children[i];
+    if (at !== li) list.insertBefore(li, at || null);
+  });
+
+  let t1 = '', t2 = '';
+  if (!loaded) t1 = '読み込み中…';
+  else if (!vis.length) {
+    const s = q.value.trim();
+    if (!n) { t1 = readOnly ? 'タスクはありません' : '最初のタスクを追加しましょう'; t2 = readOnly ? '' : '上の欄に入力して Enter キーか「追加」で登録できます。'; }
+    else if (s) t1 = '「' + s + '」に一致するタスクはありません';
+    else if (prefs.f === 'done') { t1 = '完了したタスクはまだありません'; t2 = '左の丸を押すと完了になります。'; }
+    else if (prefs.f === 'today') { t1 = '今日までのタスクはありません'; t2 = '期限が今日以前の未完了タスクがここに出ます。'; }
+    else { t1 = '未完了のタスクはありません'; t2 = 'すべて片付きました。'; }
+  }
+  emptyEl.hidden = !t1;
+  $('#e-t').textContent = t1;
+  $('#e-s').textContent = t2;
+}
+
+/* ---------- 保存 ---------- */
+function setNote(s) { $('#note').textContent = s; }
+function overlay(list0) {
+  if (!pending.size) return list0.slice();
+  const m = new Map(list0.map(t => [t.id, t]));
+  for (const [id, t] of pending) { if (t) m.set(id, t); else m.delete(id); }
+  return [...m.values()];
+}
+function saveLocal() {
+  if (!lsSet(LS, { v: 1, tasks })) setNote('この環境では保存できません。ページを閉じるとタスクは消えます。');
+}
+function write(id, t) {
+  pending.set(id, t);
+  const ref = col.doc(id);
+  const data = t ? toDoc(t) : null;
+  const go = () => data ? ref.set(data) : ref.delete();
+  const run = async () => {
+    try { await go(); }
+    catch (e) {
+      if (e && e.code === 'unavailable') { await sleep(400 + Math.random() * 800); await go(); }
+      else throw e;
+    }
+  };
+  chain = chain.then(run).then(() => {
+    if (pending.get(id) === t) pending.delete(id);
+  }, e => {
+    if (pending.get(id) === t) { pending.delete(id); tasks = overlay(base); render(); }
+    writeError(e);
+  });
+}
+function writeError(e) {
+  const c = e && e.code;
+  if (['invalid_argument', 'transform_error', 'not_granted', 'capability_disabled', 'capability_removed', 'revoked'].includes(c)) {
+    readOnly = true;
+    undoStack.length = 0;
+    hideToast();
+    setNote(c === 'revoked' ? '現在、変更を保存できません。' : NOTE_RO);
+    render();
+  } else if (c === 'quota_exceeded') {
+    toast('保存できる上限に達しました。不要なタスクを削除してください。', false);
+  } else {
+    toast('保存できませんでした。通信状況を確認してください。', false);
+  }
+}
+function apply(changes) {
+  for (const c of changes) {
+    const i = tasks.findIndex(x => x.id === c.id);
+    if (c.after) { if (i < 0) tasks.push(c.after); else tasks[i] = c.after; }
+    else if (i >= 0) tasks.splice(i, 1);
+  }
+  if (mode === 'db') for (const c of changes) write(c.id, c.after);
+  else saveLocal();
+  render();
+}
+function commit(changes, msg) {
+  if (readOnly || !loaded || !changes.length) return;
+  apply(changes);
+  undoStack.push(changes);
+  if (undoStack.length > 100) undoStack.shift();
+  if (msg) toast(msg, true); else hideToast();
+}
+function undo() {
+  if (readOnly) return;
+  const ch = undoStack.pop();
+  if (!ch) return;
+  apply(ch.map(c => ({ id: c.id, before: c.after, after: c.before })));
+  toast('元に戻しました', false);
+}
+
+/* ---------- トースト ---------- */
+function toast(msg, canUndo) {
+  $('#t-msg').textContent = msg;
+  $('#t-undo').hidden = !canUndo;
+  $('#toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 6000);
+}
+function hideToast() { clearTimeout(toastTimer); $('#toast').hidden = true; }
+
+/* ---------- 操作 ---------- */
+const find = id => tasks.find(x => x.id === id);
+function setFilter(f) { prefs.f = f; lsSet(LP, prefs); render(); }
+
+function toggle(t) {
+  const after = { ...t, done: !t.done, doneAt: t.done ? 0 : Date.now() };
+  const msg = inFilter(after) ? '' : '「' + short(t.title) + '」を' + (after.done ? '完了にしました' : '未完了に戻しました');
+  commit([{ id: t.id, before: t, after }], msg);
+}
+
+function startEdit(li, t) {
+  if (readOnly) return;
+  if (editing && editing !== t.id) { const o = rows.get(editing); if (o) endEdit(o, false); }
+  if (li.querySelector('.ed')) return;
+  editing = t.id;
+  li.classList.add('editing');
+  const f = document.createElement('div');
+  f.className = 'ed';
+  f.innerHTML = '<input id="ed-title" class="f et" type="text" maxlength="500" aria-label="タスク名">' +
+    '<input id="ed-due" class="f" type="date" aria-label="期限">' +
+    '<select id="ed-pri" class="f" aria-label="優先度"><option value="2">優先度 高</option><option value="1">優先度 普通</option><option value="0">優先度 低</option></select>' +
+    '<button type="button" class="f sv" data-a="save">保存</button>' +
+    '<button type="button" class="f" data-a="cancel">キャンセル</button>';
+  li.append(f);
+  const inp = f.querySelector('#ed-title');
+  inp.value = t.title;
+  f.querySelector('#ed-due').value = t.due;
+  f.querySelector('#ed-pri').value = String(t.pri);
+  f.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.tagName === 'INPUT') { e.preventDefault(); saveEdit(li); }
+    else if (e.key === 'Escape') { e.preventDefault(); endEdit(li, true); }
+  });
+  inp.focus();
+  inp.select();
+}
+function endEdit(li, refocus) {
+  const f = li.querySelector('.ed');
+  if (f) f.remove();
+  li.classList.remove('editing');
+  if (editing === li.dataset.id) editing = null;
+  if (refocus) li.querySelector('[data-a=edit]').focus();
+}
+function saveEdit(li) {
+  const t = find(li.dataset.id), f = li.querySelector('.ed');
+  if (!t || !f) { endEdit(li, false); return; }
+  const inp = f.querySelector('#ed-title');
+  const title = inp.value.trim();
+  if (!title) { inp.focus(); return; }
+  const after = { ...t, title, due: f.querySelector('#ed-due').value || '', pri: Number(f.querySelector('#ed-pri').value) };
+  endEdit(li, true);
+  if (after.title !== t.title || after.due !== t.due || after.pri !== t.pri) commit([{ id: t.id, before: t, after }]);
+}
+
+$('#new-title').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault();
+});
+$('#add').addEventListener('submit', e => {
+  e.preventDefault();
+  if (readOnly || !loaded) return;
+  const inp = $('#new-title');
+  const title = inp.value.trim();
+  if (!title) { inp.focus(); return; }
+  const due = $('#new-due').value || '';
+  const t = { id: newId(), title: title.slice(0, 500), done: false, due, pri: Number($('#new-pri').value), created: Date.now(), doneAt: 0 };
+  if (!inFilter(t)) { prefs.f = 'all'; lsSet(LP, prefs); }
+  const s = q.value.trim().toLowerCase();
+  if (s && !title.toLowerCase().includes(s)) q.value = '';
+  commit([{ id: t.id, before: null, after: t }]);
+  inp.value = '';
+  $('#new-due').value = '';
+  $('#new-pri').value = '1';
+  inp.focus();
+});
+
+list.addEventListener('click', e => {
+  const li = e.target.closest('.row');
+  if (!li) return;
+  const t = find(li.dataset.id);
+  if (!t) return;
+  if (e.target.closest('.chk')) { toggle(t); return; }
+  const a = e.target.closest('[data-a]');
+  if (!a) return;
+  const act = a.dataset.a;
+  if (act === 'edit') startEdit(li, t);
+  else if (act === 'del') commit([{ id: t.id, before: t, after: null }], '「' + short(t.title) + '」を削除しました');
+  else if (act === 'save') saveEdit(li);
+  else if (act === 'cancel') endEdit(li, true);
+});
+list.addEventListener('dblclick', e => {
+  const tt = e.target.closest('.tt');
+  if (!tt) return;
+  const li = tt.closest('.row'), t = find(li.dataset.id);
+  if (t) startEdit(li, t);
+});
+
+$('#flt').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) setFilter(b.dataset.f);
+});
+$('#sort').addEventListener('change', e => { prefs.sort = e.target.value; lsSet(LP, prefs); render(); });
+q.addEventListener('input', render);
+$('#clear').addEventListener('click', () => {
+  const ds = tasks.filter(t => t.done);
+  if (ds.length) commit(ds.map(t => ({ id: t.id, before: t, after: null })), '完了済みの ' + ds.length + ' 件を削除しました');
+});
+$('#t-undo').addEventListener('click', undo);
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+    const el = document.activeElement;
+    if (el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
+    if (undoStack.length) { e.preventDefault(); undo(); }
+  }
+});
+setInterval(() => { if (ymd(new Date()) !== today) render(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ymd(new Date()) !== today) render(); });
+
+/* ---------- 起動 ---------- */
+function startLocal() {
+  clearTimeout(loadTimer);
+  mode = 'local';
+  const s = lsGet(LS);
+  tasks = s && Array.isArray(s.tasks)
+    ? s.tasks.filter(x => x && typeof x === 'object').map(x => clean(x.id || newId(), x))
+    : [];
+  loaded = true;
+  let ok = true;
+  try { localStorage.setItem('todo.probe', '1'); localStorage.removeItem('todo.probe'); } catch (e) { ok = false; }
+  setNote(ok ? 'タスクはこのブラウザに保存されます。' : 'この環境では保存できません。ページを閉じるとタスクは消えます。');
+  render();
+}
+
+async function connect() {
+  const c = window.claude;
+  if (!c || typeof c.use !== 'function') { startLocal(); return; }
+  mode = 'wait';
+  loadTimer = setTimeout(() => {
+    setNote(loaded ? '最新の状態を確認できていません。表示が古い可能性があります。' : 'まだデータに接続できません。しばらくお待ちください。');
+  }, 10000);
+  let db = null, user = null, uid = null;
+  try { [db, user] = await Promise.all([c.use('db'), c.use('user')]); } catch (e) { /* 下でローカルへ */ }
+  if (db && user) { try { uid = await user.id(); } catch (e) { uid = null; } }
+  if (!uid) { startLocal(); return; }
+  try { col = db.collection('data/users/' + uid); } catch (e) { startLocal(); return; }
+  try { if (await user.can('data.write') === false) readOnly = true; } catch (e) { /* 書き込みの結果で判断 */ }
+  mode = 'db';
+  col.onSnapshot(snap => {
+    base = snap.docs.filter(x => x.exists).map(x => clean(x.id, x.data()));
+    tasks = overlay(base);
+    loaded = true;
+    if (!snap.metadata.fromCache) { clearTimeout(loadTimer); setNote(readOnly ? NOTE_RO : NOTE_DB); }
+    render();
+  }, () => {
+    clearTimeout(loadTimer);
+    loaded = true;
+    readOnly = true;
+    setNote('タスクを読み込めませんでした。時間をおいて開き直してください。');
+    render();
+  });
+}
+
+render();
+connect();
+}
+</script>
+</body>
+</html>
